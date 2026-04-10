@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>🎲 联邦学习大作战</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-database-compat.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Zcool+KuaiLe&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #FF6B6B;
+            --secondary: #4ECDC4;
+            --accent: #FFE66D;
+            --dark: #2C3E50;
+            --light: #F7F9FC;
+            --success: #2ECC71;
+            --warning: #F39C12;
+            --gradient-1: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --gradient-2: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            --gradient-3: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            --gradient-4: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+            --shadow-soft: 0 10px 40px rgba(0,0,0,0.1);
+            --shadow-glow: 0 0 30px rgba(78,205,196,0.4);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Noto Sans SC', sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            color: var(--light);
+            overflow-x: hidden;
+        }
+
+        .particles {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            pointer-events: none;
+            overflow: hidden;
+            z-index: 0;
+        }
+
+        .particle {
+            position: absolute;
+            width: 6px; height: 6px;
+            background: rgba(255,255,255,0.3);
+            border-radius: 50%;
+            animation: float 15s infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(100vh) rotate(0deg); opacity: 0; }
+            10% { opacity: 1; }
+            90% { opacity: 1; }
+            100% { transform: translateY(-100vh) rotate(720deg); opacity: 0; }
+        }
+
+        #app {
+            position: relative;
+            z-index: 1;
+            max-width: 480px;
+            margin: 0 auto;
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .hero {
+            text-align: center;
+            padding: 30px 0 20px;
+        }
+
+        .game-title {
+            font-family: 'Zcool KuaiLe', cursive;
+            font-size: 2.2rem;
+            background: linear-gradient(90deg, #FF6B6B, #FFE66D, #4ECDC4, #FF6B6B);
+            background-size: 300% 100%;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            animation: gradient-shift 3s ease infinite;
+            margin-bottom: 10px;
+        }
+
+        @keyframes gradient-shift {
+            0%, 100% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+        }
+
+        .subtitle {
+            color: rgba(255,255,255,0.6);
+            font-size: 0.9rem;
+            letter-spacing: 2px;
+        }
+
+        .card {
+            background: rgba(255,255,255,0.05);
+            backdrop-filter: blur(20px);
+            border-radius: 24px;
+            padding: 24px;
+            margin-bottom: 16px;
+            border: 1px solid rgba(255,255,255,0.1);
+            box-shadow: var(--shadow-soft);
+        }
+
+        .card-title {
+            font-family: 'Zcool KuaiLe', cursive;
+            font-size: 1.3rem;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .global-param {
+            background: var(--gradient-1);
+            border-radius: 20px;
+            padding: 30px;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .param-label {
+            font-size: 0.9rem;
+            opacity: 0.8;
+            margin-bottom: 8px;
+        }
+
+        .param-value {
+            font-family: 'Zcool KuaiLe', cursive;
+            font-size: 4rem;
+            font-weight: bold;
+        }
+
+        .round-badge {
+            position: absolute;
+            top: 15px; right: 15px;
+            background: rgba(255,255,255,0.2);
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: bold;
+        }
+
+        .input-group { margin-bottom: 20px; }
+
+        .input-label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 0.9rem;
+            color: rgba(255,255,255,0.7);
+        }
+
+        .input-field {
+            width: 100%;
+            padding: 16px 20px;
+            border: 2px solid rgba(255,255,255,0.1);
+            border-radius: 16px;
+            background: rgba(255,255,255,0.05);
+            color: white;
+            font-size: 1.1rem;
+        }
+
+        .input-field:focus {
+            outline: none;
+            border-color: var(--secondary);
+            box-shadow: 0 0 20px rgba(78,205,196,0.3);
+        }
+
+        .dice-section {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .dice-btn {
+            width: 80px; height: 80px;
+            border: none;
+            border-radius: 20px;
+            background: var(--gradient-2);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.5rem;
+            transition: all 0.3s ease;
+        }
+
+        .dice-btn:hover { transform: scale(1.05) rotate(5deg); }
+        .dice-btn.rolling { animation: dice-roll 0.5s ease-in-out; }
+
+        @keyframes dice-roll {
+            0% { transform: rotate(0deg) scale(1); }
+            25% { transform: rotate(180deg) scale(1.1); }
+            50% { transform: rotate(360deg) scale(1); }
+            75% { transform: rotate(540deg) scale(1.1); }
+            100% { transform: rotate(720deg) scale(1); }
+        }
+
+        .coin.flipping {
+            animation: coin-flip 0.4s ease-in-out infinite;
+        }
+
+        @keyframes coin-flip {
+            0% { transform: rotateY(0deg) scale(1.05); }
+            50% { transform: rotateY(180deg) scale(0.95); }
+            100% { transform: rotateY(360deg) scale(1.05); }
+        }
+
+        .coin.heads {
+            transform: scale(1.1);
+            box-shadow: 0 0 30px rgba(255,215,0,0.6);
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .dice-result {
+            flex: 1;
+            background: rgba(255,255,255,0.05);
+            padding: 15px 20px;
+            border-radius: 16px;
+        }
+
+        .dice-value {
+            font-family: 'Zcool KuaiLe', cursive;
+            font-size: 1.8rem;
+            color: var(--accent);
+        }
+
+        .calc-result {
+            background: var(--gradient-3);
+            border-radius: 20px;
+            padding: 24px;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .calc-formula {
+            font-size: 0.85rem;
+            opacity: 0.8;
+            margin-bottom: 10px;
+        }
+
+        .calc-value {
+            font-family: 'Zcool KuaiLe', cursive;
+            font-size: 3rem;
+            font-weight: bold;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 18px 32px;
+            border: none;
+            border-radius: 16px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .btn-primary {
+            background: var(--gradient-4);
+            color: var(--dark);
+        }
+
+        .btn-primary:hover { transform: translateY(-3px); }
+        .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .btn-secondary {
+            background: rgba(255,255,255,0.1);
+            color: white;
+            border: 2px solid rgba(255,255,255,0.2);
+        }
+
+        .team-list { display: grid; gap: 12px; }
+
+        .team-card {
+            background: rgba(255,255,255,0.05);
+            border-radius: 16px;
+            padding: 16px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            border: 2px solid transparent;
+        }
+
+        .team-card.submitted {
+            border-color: var(--success);
+            background: rgba(46,204,113,0.1);
+        }
+
+        .team-avatar {
+            width: 50px; height: 50px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            background: var(--gradient-1);
+        }
+
+        .team-info { flex: 1; }
+        .team-name { font-weight: bold; margin-bottom: 4px; }
+        .team-status { font-size: 0.85rem; color: rgba(255,255,255,0.6); }
+        .team-value {
+            font-family: 'Zcool KuaiLe', cursive;
+            font-size: 1.5rem;
+            color: var(--accent);
+        }
+
+        .role-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .role-card {
+            background: rgba(255,255,255,0.05);
+            border: 2px solid rgba(255,255,255,0.1);
+            border-radius: 20px;
+            padding: 24px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .role-card:hover { background: rgba(255,255,255,0.1); }
+        .role-card.selected {
+            border-color: var(--secondary);
+            background: rgba(78,205,196,0.15);
+        }
+
+        .role-icon { font-size: 3rem; margin-bottom: 12px; }
+        .role-name { font-family: 'Zcool KuaiLe', cursive; font-size: 1.2rem; }
+        .role-desc { font-size: 0.8rem; color: rgba(255,255,255,0.6); }
+
+        .room-input { display: flex; gap: 12px; margin-bottom: 20px; }
+        .room-input .input-field {
+            flex: 1;
+            text-align: center;
+            font-family: 'Zcool KuaiLe', cursive;
+            font-size: 1.5rem;
+            letter-spacing: 8px;
+        }
+
+        .success-animation {
+            position: fixed;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 100;
+            pointer-events: none;
+        }
+
+        .success-text {
+            font-family: 'Zcool KuaiLe', cursive;
+            font-size: 4rem;
+            color: var(--success);
+            animation: success-pop 1s ease-out forwards;
+        }
+
+        @keyframes success-pop {
+            0% { transform: scale(0) rotate(-10deg); opacity: 0; }
+            50% { transform: scale(1.2) rotate(5deg); opacity: 1; }
+            100% { transform: scale(1) rotate(0deg); opacity: 0; }
+        }
+
+        .progress-bar {
+            height: 8px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 4px;
+            overflow: hidden;
+            margin-bottom: 20px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: var(--gradient-4);
+            border-radius: 4px;
+            transition: width 0.5s ease;
+        }
+
+        .history-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 12px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .history-round { font-weight: bold; color: var(--secondary); }
+        .history-value {
+            font-family: 'Zcool KuaiLe', cursive;
+            color: var(--accent);
+        }
+
+        .tip {
+            background: rgba(255,230,109,0.1);
+            border-left: 4px solid var(--accent);
+            padding: 12px 16px;
+            border-radius: 0 12px 12px 0;
+            margin-bottom: 16px;
+            font-size: 0.9rem;
+        }
+
+        @media (max-width: 400px) {
+            .game-title { font-size: 1.8rem; }
+            .param-value { font-size: 3rem; }
+            .role-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="particles" id="particles"></div>
+    
+    <div id="app">
+        <div v-if="showSuccess" class="success-animation">
+            <div class="success-text">🎉 提交成功!</div>
+        </div>
+
+        <!-- 角色选择 -->
+        <div v-if="!role" class="hero">
+            <h1 class="game-title">🎲 联邦学习大作战</h1>
+            <p class="subtitle">选择你的身份开始游戏</p>
+            
+            <div style="margin-top: 40px;">
+                <div class="role-grid">
+                    <div class="role-card" :class="{selected: tempRole === 'student'}" @click="tempRole = 'student'">
+                        <div class="role-icon">🎓</div>
+                        <div class="role-name">学生组</div>
+                        <div class="role-desc">抛硬币、算参数、提交结果</div>
+                    </div>
+                    <div class="role-card" :class="{selected: tempRole === 'teacher'}" @click="tempRole = 'teacher'">
+                        <div class="role-icon">👨‍🏫</div>
+                        <div class="role-name">老师</div>
+                        <div class="role-desc">监控全局、计算平均值</div>
+                    </div>
+                </div>
+                
+                <div v-if="tempRole === 'student'" style="margin-top: 20px;">
+                    <div class="input-group">
+                        <label class="input-label">房间号 (4位数字)</label>
+                        <input type="text" class="input-field" v-model="roomCode" maxlength="4" placeholder="0000">
+                    </div>
+                    <div class="input-group">
+                        <label class="input-label">小组名称</label>
+                        <input type="text" class="input-field" v-model="teamName" placeholder="例如：A组">
+                    </div>
+                </div>
+                
+                <div v-if="tempRole === 'teacher'" style="margin-top: 20px;">
+                    <div class="input-group">
+                        <label class="input-label">创建房间号 (4位数字)</label>
+                        <input type="text" class="input-field" v-model="roomCode" maxlength="4" placeholder="0000">
+                    </div>
+                </div>
+                
+                <button 
+                    v-if="tempRole" 
+                    class="btn btn-primary" 
+                    @click="confirmRole"
+                    :disabled="!roomCode || roomCode.length !== 4 || (tempRole === 'student' && !teamName)"
+                    style="margin-top: 20px;"
+                >
+                    🚀 开始游戏
+                </button>
+            </div>
+        </div>
+
+        <!-- 学生端 -->
+        <div v-else-if="role === 'student'">
+            <div class="hero">
+                <h1 class="game-title">🎓 {{ teamName }}</h1>
+                <p class="subtitle">房间: {{ roomCode }}</p>
+            </div>
+
+            <div class="card">
+                <div class="global-param">
+                    <div class="round-badge">第 {{ currentRound }} 轮</div>
+                    <div class="param-label">全局模型参数</div>
+                    <div class="param-value">{{ globalParam.toFixed(2) }}</div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">📝 本地训练</div>
+                
+                <div class="tip">
+                    🎯 目标：真实硬币正反面概率 ≈ 0.50
+                </div>
+
+                <!-- 抛硬币动画区 -->
+                <div class="coin-section" style="text-align: center; margin-bottom: 24px;">
+                    <div class="coin-container" @click="autoFlipCoins" style="
+                        width: 120px; height: 120px; margin: 0 auto 16px;
+                        cursor: pointer; position: relative;
+                    ">
+                        <div class="coin" :class="{heads: coinSide === 'H', flipping: isFlipping}" style="
+                            width: 120px; height: 120px; border-radius: 50%;
+                            background: linear-gradient(135deg, #FFD700, #FFA500);
+                            display: flex; align-items: center; justify-content: center;
+                            font-size: 3rem; font-weight: bold; color: #333;
+                            box-shadow: 0 8px 32px rgba(255,215,0,0.4);
+                            transition: transform 0.15s ease;
+                            user-select: none;
+                        ">
+                            {{ coinSide }}
+                        </div>
+                    </div>
+                    
+                    <div v-if="!isFlipping && flipResults.length > 0" style="margin-bottom: 12px;">
+                        <div style="font-size: 1.1rem; margin-bottom: 8px;">
+                            第 <strong style="color: var(--accent);">{{ flipResults.length }}</strong> / 10 次
+                        </div>
+                        <div class="flip-history" style="
+                            display: flex; justify-content: center; gap: 6px; flex-wrap: wrap;
+                        ">
+                            <span v-for="(r, i) in flipResults" :key="i" :style="{
+                                width: '28px', height: '28px', borderRadius: '50%',
+                                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                fontSize: '0.85rem', fontWeight: 'bold',
+                                background: r === 'H' ? 'rgba(46,204,113,0.3)' : 'rgba(231,76,60,0.3)',
+                                color: r === 'H' ? '#2ECC71' : '#E74C3C'
+                            }">{{ r }}</span>
+                        </div>
+                        <div class="tip" style="margin-top: 12px; margin-bottom: 0;">
+                            正面次数: <strong style="color: var(--accent); font-size: 1.2rem;">{{ headsCount }}</strong> / 10
+                        </div>
+                    </div>
+                    
+                    <div v-if="isFlipping" style="
+                        color: var(--accent); font-size: 1.1rem;
+                        animation: pulse 0.5s ease infinite;
+                    ">
+                        ⚡ 抛硬币中...
+                    </div>
+                    
+                    <div v-else-if="flipResults.length === 0" style="
+                        color: rgba(255,255,255,0.6); font-size: 0.9rem;
+                    ">
+                        点击硬币开始抛 10 次
+                    </div>
+                    
+                    <div v-if="flipResults.length >= 10 && !isFlipping" style="margin-top: 12px;">
+                        <button class="btn btn-secondary" @click="autoFlipCoins" style="
+                            padding: 10px 20px; font-size: 0.9rem;
+                        ">
+                            🔄 重新抛硬币
+                        </button>
+                    </div>
+                </div>
+
+                <div v-if="localProb !== null" class="tip">
+                    本地真实概率: <strong>{{ localProb.toFixed(2) }}</strong>
+                </div>
+
+                <div class="dice-section">
+                    <button class="dice-btn" :class="{rolling: isRolling}" @click="rollDice" :disabled="isRolling">
+                        🎲
+                    </button>
+                    <div class="dice-result" v-if="diceValue">
+                        <div class="dice-value">{{ diceValue }} 点</div>
+                        <div style="font-size: 0.9rem; color: rgba(255,255,255,0.6); margin-top: 4px;">
+                            学习率 = {{ diceValue }} × 0.02 = {{ learningRate.toFixed(2) }}
+                        </div>
+                    </div>
+                    <div class="dice-result" v-else>
+                        <div style="color: rgba(255,255,255,0.5);">点击骰子掷点</div>
+                    </div>
+                </div>
+
+                <div v-if="newParam !== null" class="calc-result">
+                    <div class="calc-formula">
+                        {{ globalParam.toFixed(2) }} + {{ learningRate.toFixed(2) }} × ({{ localProb.toFixed(2) }} - {{ globalParam.toFixed(2) }})
+                    </div>
+                    <div class="calc-value">{{ newParam.toFixed(4) }}</div>
+                </div>
+
+                <button class="btn btn-primary" @click="submit" :disabled="!canSubmit || hasSubmitted">
+                    {{ hasSubmitted ? '✅ 已提交' : '📤 提交参数' }}
+                </button>
+            </div>
+
+            <div class="card" v-if="history.length > 0">
+                <div class="card-title">📊 历史记录</div>
+                <div class="history-item" v-for="h in history" :key="h.round">
+                    <span class="history-round">第 {{ h.round }} 轮</span>
+                    <span class="history-value">{{ h.value.toFixed(4) }}</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 教师端 -->
+        <div v-else-if="role === 'teacher'">
+            <div class="hero">
+                <h1 class="game-title">👨‍🏫 教师控制台</h1>
+                <p class="subtitle">房间: {{ roomCode }}</p>
+            </div>
+
+            <div class="card">
+                <div class="global-param">
+                    <div class="round-badge">第 {{ currentRound }} 轮</div>
+                    <div class="param-label">全局模型参数</div>
+                    <div class="param-value">{{ globalParam.toFixed(2) }}</div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">👥 小组状态</div>
+                <div class="progress-bar">
+                    <div class="progress-fill" :style="{width: (submittedCount / totalTeams * 100) + '%'}"></div>
+                </div>
+                <div class="team-list">
+                    <div v-for="(team, id) in teams" :key="id" class="team-card" :class="{submitted: team.submitted}">
+                        <div class="team-avatar">{{ team.name[0] || '?' }}</div>
+                        <div class="team-info">
+                            <div class="team-name">{{ team.name }}</div>
+                            <div class="team-status">{{ team.submitted ? '✅ 已提交' : '⏳ 等待中...' }}</div>
+                        </div>
+                        <div class="team-value" v-if="team.value !== null">{{ team.value.toFixed(4) }}</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <button class="btn btn-primary" @click="calculateGlobal" :disabled="submittedCount === 0">
+                    🧮 计算全局平均值 ({{ submittedCount }} / {{ totalTeams }})
+                </button>
+                <button v-if="currentRound > 0" class="btn btn-secondary" @click="nextRound" style="margin-top: 12px;">
+                    ⏭️ 下一轮
+                </button>
+            </div>
+
+            <div class="card" v-if="globalHistory.length > 1">
+                <div class="card-title">📈 收敛曲线</div>
+                <div style="display: flex; align-items: flex-end; gap: 8px; height: 150px; padding: 10px 0;">
+                    <div v-for="(val, idx) in globalHistory" :key="idx" style="flex: 1; display: flex; flex-direction: column; align-items: center;">
+                        <div :style="{width: '100%', height: (val * 150) + 'px', background: 'linear-gradient(to top, #4ECDC4, #FFE66D)', borderRadius: '4px 4px 0 0', minHeight: '4px'}"></div>
+                        <div style="font-size: 0.7rem; margin-top: 4px; opacity: 0.7;">{{ idx === 0 ? '初始' : 'R' + idx }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const { createApp } = Vue;
+
+        createApp({
+            data() {
+                return {
+                    role: null,
+                    tempRole: null,
+                    roomCode: '',
+                    teamName: '',
+                    currentRound: 1,
+                    globalParam: 0.5,
+                    headsCount: null,
+                    diceValue: null,
+                    isRolling: false,
+                    isFlipping: false,
+                    coinSide: '🪙',
+                    flipResults: [],
+                    localProb: null,
+                    learningRate: null,
+                    newParam: null,
+                    hasSubmitted: false,
+                    teams: {},
+                    history: [],
+                    globalHistory: [0.5],
+                    showSuccess: false,
+                    db: null,
+                    roomRef: null,
+                    teamRef: null
+                };
+            },
+            
+            computed: {
+                canSubmit() {
+                    return this.headsCount !== null && this.headsCount >= 0 && this.headsCount <= 10 && 
+                           this.diceValue !== null && this.newParam !== null;
+                },
+                submittedCount() {
+                    return Object.values(this.teams).filter(t => t.submitted).length;
+                },
+                totalTeams() {
+                    return Math.max(Object.keys(this.teams).length, 1);
+                }
+            },
+            
+            mounted() {
+                this.initParticles();
+                this.initFirebase();
+            },
+            
+            methods: {
+                initParticles() {
+                    const container = document.getElementById('particles');
+                    for (let i = 0; i < 20; i++) {
+                        const p = document.createElement('div');
+                        p.className = 'particle';
+                        p.style.left = Math.random() * 100 + '%';
+                        p.style.animationDelay = Math.random() * 15 + 's';
+                        p.style.animationDuration = (10 + Math.random() * 10) + 's';
+                        container.appendChild(p);
+                    }
+                },
+                
+                initFirebase() {
+                    try {
+                        firebase.initializeApp({
+                            databaseURL: "https://fedlearn-game-default-rtdb.asia-southeast1.firebasedatabase.app"
+                        });
+                        this.db = firebase.database();
+                    } catch (e) {
+                        console.log('Firebase 未初始化，使用本地模式');
+                    }
+                },
+                
+                confirmRole() {
+                    this.role = this.tempRole;
+                    if (this.db) this.joinRoom();
+                },
+                
+                joinRoom() {
+                    this.roomRef = this.db.ref('rooms/' + this.roomCode);
+                    
+                    if (this.role === 'student') {
+                        const teamId = 'team_' + Date.now();
+                        this.teamRef = this.roomRef.child('teams/' + teamId);
+                        this.teamRef.set({
+                            name: this.teamName,
+                            submitted: false,
+                            value: null
+                        });
+                        
+                        this.roomRef.child('globalParam').on('value', snap => {
+                            if (snap.val() !== null) this.globalParam = snap.val();
+                        });
+                        
+                        this.roomRef.child('currentRound').on('value', snap => {
+                            if (snap.val() !== null) {
+                                this.currentRound = snap.val();
+                                this.hasSubmitted = false;
+                                this.resetInputs();
+                            }
+                        });
+                    } else {
+                        this.roomRef.child('teams').on('value', snap => {
+                            this.teams = snap.val() || {};
+                        });
+                        this.roomRef.child('globalHistory').on('value', snap => {
+                            if (snap.val()) this.globalHistory = snap.val();
+                        });
+                    }
+                },
+                
+                calculate() {
+                    if (this.headsCount !== null && this.headsCount >= 0 && this.headsCount <= 10) {
+                        this.localProb = this.headsCount / 10;
+                        this.doCalc();
+                    }
+                },
+                
+                async autoFlipCoins() {
+                    if (this.isFlipping || this.flipResults.length >= 10) {
+                        if (this.flipResults.length >= 10) {
+                            // 重置重新开始
+                            this.flipResults = [];
+                            this.headsCount = null;
+                            this.localProb = null;
+                            this.newParam = null;
+                        }
+                    }
+                    
+                    this.isFlipping = true;
+                    this.flipResults = [];
+                    this.headsCount = 0;
+                    
+                    for (let i = 0; i < 10; i++) {
+                        // 快速翻转动画
+                        for (let j = 0; j < 5; j++) {
+                            this.coinSide = Math.random() > 0.5 ? 'H' : 'T';
+                            await this.sleep(80);
+                        }
+                        
+                        // 最终结果
+                        const result = Math.random() > 0.5 ? 'H' : 'T';
+                        this.coinSide = result;
+                        this.flipResults.push(result);
+                        if (result === 'H') this.headsCount++;
+                        
+                        // 显示结果
+                        await this.sleep(300);
+                    }
+                    
+                    this.isFlipping = false;
+                    this.calculate();
+                },
+                
+                sleep(ms) {
+                    return new Promise(resolve => setTimeout(resolve, ms));
+                },
+                
+                rollDice() {
+                    this.isRolling = true;
+                    setTimeout(() => {
+                        this.diceValue = Math.floor(Math.random() * 6) + 1;
+                        this.learningRate = this.diceValue * 0.02;
+                        this.isRolling = false;
+                        this.doCalc();
+                    }, 500);
+                },
+                
+                doCalc() {
+                    if (this.localProb !== null && this.learningRate !== null) {
+                        this.newParam = this.globalParam + this.learningRate * (this.localProb - this.globalParam);
+                    }
+                },
+                
+                submit() {
+                    if (!this.canSubmit) return;
+                    
+                    this.hasSubmitted = true;
+                    this.history.push({
+                        round: this.currentRound,
+                        value: this.newParam
+                    });
+                    
+                    if (this.teamRef) {
+                        this.teamRef.update({
+                            submitted: true,
+                            value: this.newParam
+                        });
+                    }
+                    
+                    this.showSuccess = true;
+                    setTimeout(() => this.showSuccess = false, 1000);
+                },
+                
+                calculateGlobal() {
+                    const values = Object.values(this.teams)
+                        .filter(t => t.submitted && t.value !== null)
+                        .map(t => t.value);
+                    
+                    if (values.length === 0) return;
+                    
+                    const avg = values.reduce((a, b) => a + b, 0) / values.length;
+                    this.globalParam = avg;
+                    this.globalHistory.push(avg);
+                    
+                    if (this.roomRef) {
+                        this.roomRef.update({
+                            globalParam: avg,
+                            globalHistory: this.globalHistory
+                        });
+                    }
+                },
+                
+                nextRound() {
+                    this.currentRound++;
+                    this.hasSubmitted = false;
+                    this.resetInputs();
+                    
+                    Object.values(this.teams).forEach(team => {
+                        if (team.ref) team.ref.update({ submitted: false, value: null });
+                    });
+                    
+                    if (this.roomRef) {
+                        this.roomRef.update({
+                            currentRound: this.currentRound,
+                            globalParam: this.globalParam
+                        });
+                        this.roomRef.child('teams').once('value', snap => {
+                            const teams = snap.val() || {};
+                            Object.keys(teams).forEach(key => {
+                                this.roomRef.child('teams/' + key).update({ submitted: false, value: null });
+                            });
+                        });
+                    }
+                },
+                
+                resetInputs() {
+                    this.headsCount = null;
+                    this.diceValue = null;
+                    this.localProb = null;
+                    this.learningRate = null;
+                    this.newParam = null;
+                    this.coinSide = '🪙';
+                    this.flipResults = [];
+                    this.isFlipping = false;
+                }
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
